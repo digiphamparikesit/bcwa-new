@@ -186,6 +186,22 @@ footer.note{max-width:1150px;margin:16px auto 40px;padding:0 24px;color:var(--mu
   .print-footer .ttd{text-align:center;width:200px;}
   .print-footer .ttd .line{margin-top:60px;border-top:1px solid #000;padding-top:2px;}
 }
+/* ===== Perbaikan tampilan ===== */
+.psub{font-size:.8rem;color:#4A5468;}
+.queue-eyebrow{padding-right:90px;}
+
+/* Tab Grup WA */
+#tabGrup table{min-width:1100px;}
+#thGrupPasien{width:16% !important;}
+#thGrupObat{min-width:240px;}
+.patient-group-row td{background:#EEF2FA;border-top:2px solid var(--teal);}
+.detail-row td{background:#FAFBFE;}
+.detail-row td:first-child{border-left:4px solid var(--amber);}
+
+/* Toast */
+#toastBox{position:fixed;right:20px;bottom:20px;z-index:100;display:flex;flex-direction:column;gap:8px;}
+.toast{background:var(--teal-dark);color:#EAF0FA;padding:12px 16px;border-radius:10px;font-size:.85rem;max-width:360px;border-left:4px solid var(--amber);box-shadow:0 8px 24px rgba(0,0,0,.2);}
+.toast.err{border-left-color:var(--stamp);}
 </style>
 </head>
 <body>
@@ -461,7 +477,7 @@ footer.note{max-width:1150px;margin:16px auto 40px;padding:0 24px;color:var(--mu
           <div class="wa-right">
             <div class="table-wrap">
               <table>
-                <thead><tr><th id="thGrupPasien" class="sortable-th" style="width: 25%;">Pasien</th><th id="thGrupObat" class="sortable-th">Obat</th><th id="thGrupResep" class="sortable-th">Resep</th><th id="thGrupDiberi" class="sortable-th">Diberi</th><th id="thGrupSisa" class="sortable-th">Sisa</th><th id="thGrupNoWA" class="sortable-th">No. WA</th><th id="thGrupPoli" class="sortable-th">Poli / Tanggal</th><th id="thGrupStatus" class="sortable-th">Status Pengambilan</th><th id="thGrupCatatan" class="sortable-th">Catatan</th><th>Aksi</th></tr></thead>
+                <thead><tr><th id="thGrupPasien" class="sortable-th" style="width: 25%;">Pasien</th><th id="thGrupObat" class="sortable-th">Obat</th><th id="thGrupResep" class="sortable-th">Resep</th><th id="thGrupDiberi" class="sortable-th">Diberi</th><th id="thGrupSisa" class="sortable-th">Sisa</th><th id="thGrupNoWA" class="sortable-th">No. WA</th><th id="thGrupPoli" class="sortable-th">Poli / Tanggal</th><th id="thGrupStatus" class="sortable-th">Status Pengambilan</th><th id="thGrupCatatan" class="sortable-th">Catatan</th><th id="thGrupTglInput" class="sortable-th">Tgl Input</th><th>Aksi</th></tr></thead>
                 <tbody id="tableBodyGrup"></tbody>
               </table>
               <div class="empty-state" id="emptyStateGrup" style="display:none">Tidak ada data yang cocok.</div>
@@ -890,6 +906,7 @@ function mapOut(p){
     tglDiambil: p.tgl_diambil || '',
     catatanServah: p.catatan_serah || '',
     catatanPasien: p.catatan_pasien || '',
+    tglInput: p.created_at || '',
     keterangan: p.catatan_serah || ''
   };
 }
@@ -917,6 +934,27 @@ function formatAngka(n){
   const num = Number(n) || 0;
   return num.toLocaleString('id-ID');
 }
+const BLN_SINGKAT = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+function formatTglID(s){
+  if(!s) return '—';
+  const d = new Date(s);
+  if(isNaN(d.getTime())) return String(s);
+  return String(d.getDate()).padStart(2,'0') + ' ' + BLN_SINGKAT[d.getMonth()] + ' ' + d.getFullYear();
+}
+function showToast(msg, isErr){
+  let box = document.getElementById('toastBox');
+  if(!box){ box = document.createElement('div'); box.id = 'toastBox'; document.body.appendChild(box); }
+  const t = document.createElement('div');
+  t.className = 'toast' + (isErr ? ' err' : '');
+  t.textContent = msg;
+  box.appendChild(t);
+  setTimeout(()=> t.remove(), 3500);
+}
+// Semua alert() yang sudah ada otomatis menjadi toast.
+window.alert = function(msg){
+  const s = String(msg);
+  showToast(s, /gagal|salah|tidak|wajib|sudah ditandai/i.test(s));
+};
 function getDailySendState(){
   try{
     const raw = localStorage.getItem('farmasi-daily-send');
@@ -1252,6 +1290,7 @@ const rekapBColumns = [
 const grupColumns = [
   { th:'thGrupPasien', label:'Pasien', field:'name', type:'string' },
   { th:'thGrupObat', label:'Obat', field:'obat', type:'string' },
+  { th:'thGrupTglInput', label:'Tgl Input', field:'tglInput', type:'string' },
   { th:'thGrupResep', label:'Resep', field:'jmlResep', type:'number' },
   { th:'thGrupDiberi', label:'Diberi', field:'jmlDiberikan', type:'number' },
   { th:'thGrupSisa', label:'Sisa', field:'sisa', type:'number' },
@@ -1540,10 +1579,10 @@ function renderTableGrup(){
           <div class="psub">${grup.rm?'RM '+escapeHtml(grup.rm):''}</div>
           <button class="btn-toggle-obat" onclick="toggleGroup('${groupId}')">${openGroups.has(groupId) ? '[-] Tutup Obat' : `[+] Lihat ${totalObat} Obat`}</button>
         </td>
-        <td colspan="2"><b>${totalObat} Macam Obat</b></td>
-        <td colspan="3"><div>${escapeHtml(grup.poli)}</div><div class="psub">${escapeHtml(grup.tgl)}</div></td>
-        <td colspan="3">${allDiambil ? '<span class="stamp">SEMUA DIAMBIL</span>' : '<span class="status-pill status-pending">Ada Obat Belum Diambil</span>'}</td>
-        <td></td>
+        <td colspan="5"><b>${totalObat} Macam Obat</b></td>
+        <td><div>${escapeHtml(grup.poli)}</div><div class="psub">${escapeHtml(grup.tgl)}</div></td>
+        <td>${allDiambil ? '<span class="stamp">SEMUA DIAMBIL</span>' : '<span class="status-pill status-pending">Ada Obat Belum Diambil</span>'}</td>
+        <td colspan="3"></td>
       </tr>
     `;
     
@@ -1557,8 +1596,10 @@ function renderTableGrup(){
           <td>${isDiambil(p) ? `<div class="psub">${p.jmlDiberikan!==''&&p.jmlDiberikan!=null?p.jmlDiberikan:'—'} 🔒</div>` : `<div class="inline-edit"><input type="number" class="jmldiberikan-input" data-row="${p.row}" value="${p.jmlDiberikan!==''&&p.jmlDiberikan!=null?p.jmlDiberikan:''}" style="width:64px;"><button class="btn-mini undo" data-savejmldiberikan="${p.row}">Simpan</button></div>`}</td>
           <td class="psub">${p.sisa!==''&&p.sisa!=null?p.sisa:'—'}</td>
           <td class="pwa">${p.wa?'+'+p.wa:'—'}</td>
+          <td></td>
           <td>${isDiambil(p) ? '<span class="stamp">DIAMBIL</span><div class="psub">'+escapeHtml(p.petugasServah||'')+(p.tglDiambil?' · '+escapeHtml(p.tglDiambil):'')+'</div>' : '<span class="status-pill status-pending">Belum diambil</span>'}</td>
           <td><div class="inline-edit"><input type="text" class="catatan-servah-input" data-row="${p.row}" value="${escapeHtml(p.catatanServah||'')}" placeholder="Catatan" style="width:120px;padding:6px 8px;border-radius:6px;border:1px solid var(--line);font-size:.76rem;"><button class="btn-mini undo" data-savecatatanservah="${p.row}">Simpan</button></div></td>
+          <td class="psub" style="white-space:nowrap;">${formatTglID(p.tglInput)}</td>
           <td class="row-actions">${!isDiambil(p)?`<button class="btn-mini wa" data-diambil="${p.row}">Ambil Obat Ini</button>`:`<button class="btn-mini undo" data-undodiambil="${p.row}">Batalkan</button>`}</td>
         </tr>
       `;
@@ -2928,6 +2969,17 @@ el('btnToggleToken').addEventListener('click', ()=>{
   el('laporanBulan').value = today.getMonth() + 1;
   el('laporanTahun').value = today.getFullYear();
 })();
+
+document.addEventListener('change', e=>{
+  const t = e.target;
+  const row = t.getAttribute('data-row');
+  if(!row) return;
+  const v = t.value.trim();
+  if(t.classList.contains('jmldiberikan-input')) saveJmlDiberikanInline(row, v);
+  else if(t.classList.contains('catatan-servah-input')) saveCatatanServahInline(row, v);
+  else if(t.classList.contains('catatan-pasien-input')) saveCatatanInline(row, v);
+  else if(t.classList.contains('wa-input') && v) saveWaInline(row, v);
+});
 
 loadCfg();
 (async ()=>{
